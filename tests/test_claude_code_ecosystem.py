@@ -152,6 +152,49 @@ CC_JSONL_LIST_TEXT_USER = "\n".join([
 # T1. CC JSONL → adapter
 # ──────────────────────────────────────────────────────
 
+@pytest.mark.parametrize("keepends", [True, False])
+def test_claude_preview_does_not_duplicate_first_intent(keepends):
+    from xskill.agents.task_agent import _extract_user_queries
+
+    query = "Find the oldest film.\n" * 30
+    user = json.dumps({"type": "user", "message": {"content": query}})
+    md, _ = adapt_trajectory(user + "\n" + user, "claude_code_jsonl")
+    lines = md.splitlines(keepends=keepends)
+    assert "## Initial Query" in md
+    assert [n for n, _ in _extract_user_queries(lines)] == [
+        i for i, line in enumerate(lines, 1) if line.rstrip() == "## User"
+    ]
+    assert _extract_user_queries(["## Initial Query", "Standalone?"]) == [(1, "Standalone?")]
+
+
+def test_skill_instructions_are_not_user_turns():
+    from xskill.agents.task_agent import _extract_user_queries
+
+    events = [
+        {"type": "user", "message": {"content": "Find the oldest film."}},
+        {"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "name": "Skill", "id": "s1", "input": {"skill": "sql"}},
+        ]}},
+        {"type": "user", "message": {"content": [
+            {"type": "tool_result", "tool_use_id": "s1", "content": "Launching skill: sql"},
+        ]}},
+        {"type": "user", "isMeta": True, "sourceToolUseID": "s1", "message": {"content": [
+            {"type": "text", "text": "Base directory for this skill: sql\n## User example\nUse MIN."},
+        ]}},
+        {"type": "user", "message": {"content": "Now show the latest film."}},
+    ]
+    md, meta = adapt_trajectory("\n".join(map(json.dumps, events)), "claude_code_jsonl")
+    assert [t["role"] for t in meta["timeline"]] == [
+        "user", "tool_call", "tool_output", "user",
+    ]
+    assert "Launching skill: sql" in meta["tool_calls"][0]["output"]
+    assert "Use MIN." in meta["tool_calls"][0]["output"]
+    assert "Use MIN." in md
+    assert [q for _, q in _extract_user_queries(md.splitlines())] == [
+        "Find the oldest film.", "Now show the latest film.",
+    ]
+
+
 class TestClaudeCodeJsonlAdapter:
     """Claude Code 原生 JSONL 是否能被 xskill 正确读取并转标准格式。"""
 

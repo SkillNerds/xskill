@@ -323,6 +323,16 @@ def _extract_user_blocks(lines: list[str]) -> dict[int, list[str]]:
         if not _is_user_header(body):
             continue
         block = _block_after_user(lines, i)
+        # Claude Code renders a 500-character preview before the first real turn.
+        # Keep the original line numbers, including genuine repeated questions.
+        if body == "## Initial Query" and lines[0].rstrip() == "# Claude Code Session Trajectory":
+            following = i + 1 + len(block)
+            if following < len(lines) and lines[following].rstrip() == "## User":
+                first = _block_after_user(lines, following)
+                query = "\n".join(s.rstrip("\r\n") for s in first[1:])
+                preview = "\n".join(s.rstrip("\r\n") for s in block[1:])
+                if preview.strip() and preview.rstrip() == query[:500].rstrip():
+                    continue
         if _is_machine_noise_block(block):
             continue
         out[i + 1] = block
