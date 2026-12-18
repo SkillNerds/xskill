@@ -32,7 +32,9 @@ jobs:
         # Split platform and Python compatibility axes instead of running the
         # full 3 OS × 4 Python Cartesian product.
         include:
-          - os: ubuntu-latest
+          # actions/python-versions does not provide Python 3.9 for Ubuntu 26.04,
+          # which ubuntu-latest now resolves to.
+          - os: ubuntu-22.04
             python-version: "3.9"
           - os: ubuntu-latest
             python-version: "3.10"
