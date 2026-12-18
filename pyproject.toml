@@ -72,7 +72,8 @@ obs = [
     "openinference-instrumentation-openai",
 ]
 dev = [
-    "pytest>=7",
+    # pytest-bdd 8 accesses FixtureManager._arg2fixturedefs, removed in pytest 9.
+    "pytest>=7,<9",
     "pytest-timeout>=2",
     "pytest-asyncio>=0.21",
     "pytest-bdd>=8,<9",

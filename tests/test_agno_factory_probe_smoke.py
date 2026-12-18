@@ -27,6 +27,7 @@ pytest.importorskip("agno")
 from agno.agent import Agent  # noqa: E402
 from agno.models.message import Message  # noqa: E402
 from agno.models.response import ModelResponse  # noqa: E402
+from openai import Timeout as OpenAITimeout  # noqa: E402
 
 from xskill.agents.agno_factory import (  # noqa: E402
     build_chat_model, make_default_factory,
@@ -102,8 +103,9 @@ def test_factory_builds_real_agno_agent():
     # 挂死缺陷回归 1：遥测必须关——agno 默认 telemetry=True，每次 run 结束
     # 同步 POST os-api.agno.com，无外网环境下挂死/拖慢每一次探针。
     assert agent.telemetry is False
-    # 挂死缺陷回归 2：模型层必须带显式网络超时（不可达端点 fail-loud 的前提）
-    assert agent.model.timeout is not None
+    # 挂死缺陷回归 2：模型层必须带显式网络超时（不可达端点 fail-loud 的前提）。
+    # 类型必须跟当前 OpenAI SDK 一致；openai 3 已切到 httpx2。
+    assert isinstance(agent.model.timeout, OpenAITimeout)
 
 
 def test_context_management_reads_compact_config_and_calls_compactor(tmp_path):
