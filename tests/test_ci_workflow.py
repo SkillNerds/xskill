@@ -62,7 +62,7 @@ def test_ut_matrix_covers_each_supported_risk_axis_once() -> None:
     pairs = {(entry["os"], entry["python-version"]) for entry in matrix}
 
     assert pairs == {
-        ("ubuntu-latest", "3.9"),
+        ("ubuntu-22.04", "3.9"),
         ("ubuntu-latest", "3.10"),
         ("ubuntu-latest", "3.11"),
         ("ubuntu-latest", "3.12"),

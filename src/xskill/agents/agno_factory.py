@@ -177,17 +177,17 @@ def build_chat_model(
     # ── 显式网络超时（fail-loud，绝不挂死）────────────────────────
     # 不可达端点（防火墙 DROP / 黑洞路由）下，openai SDK 缺省行为可能长时间
     # 阻塞在 connect/DNS；这里给底层 httpx 显式 connect + 总超时，数秒内抛
-    # 清晰异常。agno 的 ``timeout`` kwarg 直通 openai client，httpx.Timeout
-    # 对象合法（openai SDK 原生支持）。
+    # 清晰异常。agno 的 ``timeout`` kwarg 直通 openai client。使用 SDK 导出的
+    # Timeout 类型：openai 1/2 对应 httpx.Timeout，openai 3 对应 httpx2.Timeout。
     # 配置（``llm`` 段，全可选）：``request_timeout``(默认 60s 单次请求总上限)
     # / ``connect_timeout``(默认 10s 建连上限) / ``client_max_retries``
     # (默认 0——瞬时错误重试统一由 ``_wrap_with_retry`` 负责，client 层再
     #  retry 会跟它相乘，故缺省关掉)。
-    import httpx as _httpx
+    from openai import Timeout as OpenAITimeout
     request_timeout = float(llm_cfg.get("request_timeout", 60.0) or 60.0)
     connect_timeout = float(llm_cfg.get("connect_timeout", 10.0) or 10.0)
-    timeout = _httpx.Timeout(request_timeout,
-                             connect=min(connect_timeout, request_timeout))
+    timeout = OpenAITimeout(request_timeout,
+                            connect=min(connect_timeout, request_timeout))
     client_max_retries = int(llm_cfg.get("client_max_retries", 0) or 0)
 
     # Keep the agentic Agno path aligned with ``LLMClient`` and the public
