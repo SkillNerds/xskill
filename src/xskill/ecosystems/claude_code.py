@@ -632,6 +632,7 @@ def _adapt_claude_code_jsonl(content: str, metadata: dict) -> tuple[str, dict]:
     t = 0
     step = 0
     pending_tool_by_id: dict[str, str] = {}
+    skill_receipts: dict[str, tuple[dict, dict]] = {}
 
     for raw_line in content.splitlines():
         raw_line = raw_line.strip()
@@ -656,6 +657,17 @@ def _adapt_claude_code_jsonl(content: str, metadata: dict) -> tuple[str, dict]:
         msg_content = msg.get("content")
 
         if ev_type == "user":
+            # Claude Code sends the loaded Skill body as a synthetic user event
+            # after its receipt. Match by ID, never by a user-visible text prefix.
+            receipt = skill_receipts.get(event.get("sourceToolUseID"))
+            if event.get("isMeta") and receipt:
+                output, call = receipt
+                body = msg_content if isinstance(msg_content, str) else "\n".join(
+                    part.get("text", "") for part in msg_content or []
+                    if isinstance(part, dict) and part.get("type") == "text"
+                )
+                output["output"] = call["output"] = (output["output"] + "\n" + body)[:2000]
+                continue
             if isinstance(msg_content, str):
                 if not first_user_query:
                     first_user_query = msg_content[:500]
@@ -706,6 +718,8 @@ def _adapt_claude_code_jsonl(content: str, metadata: dict) -> tuple[str, dict]:
                             if entry.get("_tc_id") == tc_id:
                                 entry["output"] = output_text
                                 entry["output_available"] = True
+                                if tool_name == "Skill" and not part.get("is_error"):
+                                    skill_receipts[tc_id] = (timeline[-1], entry)
                                 break
                         t += 1
 
@@ -788,7 +802,12 @@ def _adapt_claude_code_jsonl(content: str, metadata: dict) -> tuple[str, dict]:
             err_tag = " (error)" if entry.get("is_error") else ""
             lines.append(f"## Tool Output: {entry['tool']}{err_tag}")
             lines.append("```")
-            lines.append(entry["output"])
+            output = entry["output"]
+            if entry["tool"] == "Skill":
+                # The task splitter scans headings even inside code fences.
+                output = "\n".join("    " + line if line.startswith("## ") else line
+                                   for line in output.split("\n"))
+            lines.append(output)
             lines.append("```")
             lines.append("")
 
